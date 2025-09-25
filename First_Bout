@@ -1,0 +1,83 @@
+import csv
+import re
+from datetime import datetime
+
+def get_first_bout_times(filename):
+    """
+    Analyzes a CSV file to find the time of the first lick for water and sugar.
+
+    Args:
+        filename (str): The path to the CSV file.
+
+    Returns:
+        tuple: A tuple containing the first bout times for water and sugar,
+               or (None, None) if not found.
+    """
+    water_first_bout_time = None
+    sugar_first_bout_time = None
+    in_data_section = False
+    
+    # Regular expression to match the time format HH:MM:SS.sssssss
+    time_pattern = re.compile(r'(\d{2}):(\d{2}):(\d{2})\.(\d{7})')
+
+    try:
+        with open(filename, 'r', newline='') as csvfile:
+            reader = csv.reader(csvfile)
+            
+            for row in reader:
+                # Find the marker for the beginning of the data
+                if row and row[0] == '***':
+                    in_data_section = True
+                    continue
+                
+                if in_data_section:
+                    # The first column should be the time
+                    time_str = row[0]
+                    match = time_pattern.match(time_str)
+                    
+                    if match:
+                        # Extract hours, minutes, seconds, and microseconds
+                        h, m, s, us = match.groups()
+                        # Construct a datetime object from the time string
+                        current_time = datetime.strptime(
+                            f"{h}:{m}:{s}.{us}", "%H:%M:%S.%f"
+                        ).time()
+                        
+                        # Check for the first non-empty value in the water column (index 1)
+                        if water_first_bout_time is None and len(row) > 1 and row[1]:
+                            water_first_bout_time = current_time
+
+                        # Check for the first non-empty value in the sugar column (index 2)
+                        if sugar_first_bout_time is None and len(row) > 2 and row[2]:
+                            sugar_first_bout_time = current_time
+
+                        # Stop processing once both times are found
+                        if water_first_bout_time is not None and sugar_first_bout_time is not None:
+                            break
+
+    except FileNotFoundError:
+        print(f"Error: The file '{filename}' was not found.")
+        return None, None
+    except Exception as e:
+        print(f"An error occurred: {e}")
+        return None, None
+
+    return water_first_bout_time, sugar_first_bout_time
+
+# The name of your uploaded CSV file
+csv_filename = "HVprefA5CP3_CONTROL_M.xlsx - Interval licks.csv"
+
+# Get the first bout times
+water_time, sugar_time = get_first_bout_times(csv_filename)
+
+if water_time is not None and sugar_time is not None:
+    print(f"Time to the first water bout: {water_time}")
+    print(f"Time to the first sugar bout: {sugar_time}")
+elif water_time is not None:
+    print(f"Time to the first water bout: {water_time}")
+    print("Could not find a time for the first sugar bout.")
+elif sugar_time is not None:
+    print("Could not find a time for the first water bout.")
+    print(f"Time to the first sugar bout: {sugar_time}")
+else:
+    print("Could not find any lick data in the file.")
